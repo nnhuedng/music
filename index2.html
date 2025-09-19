@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Note Sheet</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 20px;
+        }
+        #noteContainer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-start;
+            align-items: center;
+            margin-top: 20px;
+        }
+        .note {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 50px;
+            margin: 0;
+            padding: 0px;
+            border: 0px transparent;
+            border-radius: 5px;
+        }
+        .note.correct {
+            background-color: #FFF;
+        }
+        .note.incorrect {
+            background-color: red;
+        }
+        img {
+            width: 50px;
+            height: auto;
+            object-fit: contain;
+        }
+        select {
+            margin-top: 5px;
+            width: 100%;
+            text-align: center;
+        }
+        button {
+            margin: 10px;
+            padding: 10px 20px;
+            font-size: 16px;
+        }
+        #result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        #allNotesImage {
+            display: none;
+            margin-top: 20px;
+            width: 80%;
+        }
+    </style>
+</head>
+<body>
+    <h1>Music Note Sheet</h1>
+	<input type="text" value="20" id="lnum" name="lnum" style="width: 50px; padding: 13px; border: 1px solid #ccc; border-radius: 5px;">
+    <button id="generateSheet">Tạo sheet</button>
+    <button id="checkAnswers">Kiểm tra</button>
+    <button id="toggleAllNotes">Xem nốt</button>
+    <div id="noteContainer"></div>
+	<div id="result"></div>
+    <img id="allNotesImage" src="images/AllNot.png" alt="All Notes">   
+	<div style="height:300px">&nbsp;</div>
+
+    <script>
+        // Dữ liệu nốt nhạc    
+		const notesData = [
+            { "ImageNot": "images/C2.png", "NameNot": "Đô" },
+			{ "ImageNot": "images/C3.png", "NameNot": "Đô" },			
+			{ "ImageNot": "images/C4.png", "NameNot": "Đô" },
+            { "ImageNot": "images/D2.png", "NameNot": "Rê" },
+			{ "ImageNot": "images/D3.png", "NameNot": "Rê" },			
+			{ "ImageNot": "images/D4.png", "NameNot": "Rê" },
+            { "ImageNot": "images/E1.png", "NameNot": "Mi" },
+			{ "ImageNot": "images/E2.png", "NameNot": "Mi" },
+            { "ImageNot": "images/E3.png", "NameNot": "Mi" },
+			{ "ImageNot": "images/E4.png", "NameNot": "Mi" },					
+            { "ImageNot": "images/F1.png", "NameNot": "Fa" },
+			{ "ImageNot": "images/F2.png", "NameNot": "Fa" },
+			{ "ImageNot": "images/F3.png", "NameNot": "Fa" },
+			{ "ImageNot": "images/F4.png", "NameNot": "Fa" },				
+            { "ImageNot": "images/G1.png", "NameNot": "Sol" },
+			{ "ImageNot": "images/G2.png", "NameNot": "Sol" },
+			{ "ImageNot": "images/G3.png", "NameNot": "Sol" },			
+            { "ImageNot": "images/A1.png", "NameNot": "La" },
+			{ "ImageNot": "images/A2.png", "NameNot": "La" },
+			{ "ImageNot": "images/A3.png", "NameNot": "La" },
+            { "ImageNot": "images/B1.png", "NameNot": "Si" },
+            { "ImageNot": "images/B2.png", "NameNot": "Si" },
+            { "ImageNot": "images/B3.png", "NameNot": "Si" }
+        ];	
+		
+        // Hàm tạo sheet
+        function generateSheet() {
+            const noteContainer = document.getElementById('noteContainer');
+			const dresult = document.getElementById('result');
+            dresult.innerHTML = ''; // Xóa nội dung cũ
+            noteContainer.innerHTML = ''; // Xóa nội dung cũ
+            const selectedNotes = [];
+			const num = parseInt(document.getElementById('lnum').value);
+
+            // Lấy ngẫu nhiên 30 nốt nhạc
+            for (let i = 0; i < num; i++) {
+                const randomNote = notesData[Math.floor(Math.random() * notesData.length)];
+                selectedNotes.push(randomNote);
+            }
+
+            // Hiển thị các nốt nhạc
+            selectedNotes.forEach(note => {
+                const noteDiv = document.createElement('div');
+                noteDiv.className = 'note';				
+
+                const img = document.createElement('img');
+                img.src = note.ImageNot;
+                img.alt = note.NameNot;
+
+                const select = document.createElement('select');
+                [' ', 'Đô', 'Rê', 'Mi', 'Fa', 'Sol', 'La', 'Si'].forEach(optionValue => {
+                    const option = document.createElement('option');
+                    option.value = optionValue;
+                    option.textContent = optionValue;
+                    select.appendChild(option);
+                });
+
+                noteDiv.appendChild(img);
+                noteDiv.appendChild(select);
+                noteContainer.appendChild(noteDiv);
+            });
+
+            // Lưu selectedNotes vào DOM để sử dụng khi kiểm tra
+            noteContainer.dataset.selectedNotes = JSON.stringify(selectedNotes);
+        }
+
+        // Hàm kiểm tra kết quả
+        function checkAnswers() {
+            const noteContainer = document.getElementById('noteContainer');
+            const selectedNotes = JSON.parse(noteContainer.dataset.selectedNotes || '[]');
+            const resultDiv = document.getElementById('result');
+
+            let correctCount = 0;
+            const noteDivs = noteContainer.getElementsByClassName('note');
+
+            selectedNotes.forEach((note, index) => {
+                const noteDiv = noteDivs[index];
+                const select = noteDiv.querySelector('select');
+
+                if (select.value === note.NameNot) {
+                    noteDiv.classList.add('correct');
+                    noteDiv.classList.remove('incorrect');
+                    correctCount++;
+                } else {
+                    noteDiv.classList.add('incorrect');
+                    noteDiv.classList.remove('correct');
+                }
+            });
+			const num1 = parseInt(document.getElementById('lnum').value);
+            // Hiển thị kết quả trong div
+            resultDiv.textContent = `Kết quả: ${correctCount} đúng, ${num1 - correctCount} sai.`;
+        }
+
+        // Hàm ẩn/hiện hình ảnh AllNot.png
+        function toggleAllNotes() {
+            const allNotesImage = document.getElementById('allNotesImage');
+            allNotesImage.style.display = allNotesImage.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Gắn sự kiện vào các nút
+        document.getElementById('generateSheet').addEventListener('click', generateSheet);
+        document.getElementById('checkAnswers').addEventListener('click', checkAnswers);
+        document.getElementById('toggleAllNotes').addEventListener('click', toggleAllNotes);
+    </script>
+</body>
+</html>

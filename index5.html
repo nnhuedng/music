@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Luyện nhận diện nốt nhạc</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; text-align: center; }
+    .row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+    .ctrl { margin: 8px 0; }
+    #topBar { display: flex; gap: 20px; justify-content: center; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    #feedback { font-weight: bold; }
+    #feedback.ok { color: #0a7c2f; }
+    #feedback.no { color: #c62828; }
+    #feedback.none { color: #555; }
+    #counter { color: #333; font-size: 15px; }
+    #noteStage { margin-top: 14px; display: flex; flex-direction: column; align-items: center; }
+    #noteImage { width: 120px; height: auto; object-fit: contain; }
+    .choices { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+    .choices label { cursor: pointer; user-select: none; }
+    #startBtn { padding: 10px 18px; font-size: 16px; }
+    input[type="number"] { width: 80px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>Luyện nhận diện nốt nhạc</h1>
+
+  <div class="row ctrl">
+    <label for="secondNum">Thời gian mỗi nốt (giây):</label>
+    <input type="number" id="secondNum" min="1" step="1" value="10" />
+  </div>
+
+  <div class="row ctrl">
+    <button id="startBtn">Bắt đầu</button>
+  </div>
+
+  <!-- ĐƯA LÊN TRÊN: feedback + counter -->
+  <div id="topBar" aria-live="polite">
+    <div id="feedback" class="none"></div>
+    <div id="counter"></div>
+  </div>
+
+  <div id="noteStage" aria-live="polite">
+    <!-- Ảnh nốt và lựa chọn radio sẽ gắn vào đây -->
+  </div>
+
+  <script>
+    // Dữ liệu nốt nhạc
+    const notesData = [
+      { "ImageNot": "images/C2.png", "NameNot": "Đô" },
+      { "ImageNot": "images/C3.png", "NameNot": "Đô" },
+      { "ImageNot": "images/C4.png", "NameNot": "Đô" },
+      { "ImageNot": "images/D2.png", "NameNot": "Rê" },
+      { "ImageNot": "images/D3.png", "NameNot": "Rê" },
+      { "ImageNot": "images/D4.png", "NameNot": "Rê" },
+      { "ImageNot": "images/E1.png", "NameNot": "Mi" },
+      { "ImageNot": "images/E2.png", "NameNot": "Mi" },
+      { "ImageNot": "images/E3.png", "NameNot": "Mi" },
+      { "ImageNot": "images/E4.png", "NameNot": "Mi" },
+      { "ImageNot": "images/F1.png", "NameNot": "Fa" },
+      { "ImageNot": "images/F2.png", "NameNot": "Fa" },
+      { "ImageNot": "images/F3.png", "NameNot": "Fa" },
+      { "ImageNot": "images/F4.png", "NameNot": "Fa" },
+      { "ImageNot": "images/G1.png", "NameNot": "Sol" },
+      { "ImageNot": "images/G2.png", "NameNot": "Sol" },
+      { "ImageNot": "images/G3.png", "NameNot": "Sol" },
+      { "ImageNot": "images/A1.png", "NameNot": "La" },
+      { "ImageNot": "images/A2.png", "NameNot": "La" },
+      { "ImageNot": "images/A3.png", "NameNot": "La" },
+      { "ImageNot": "images/B1.png", "NameNot": "Si" },
+      { "ImageNot": "images/B2.png", "NameNot": "Si" },
+      { "ImageNot": "images/B3.png", "NameNot": "Si" }
+    ];
+
+    const labels = ["Đô","Rê","Mi","Fa","Sol","La","Si"];
+
+    const startBtn  = document.getElementById("startBtn");
+    const secondNum = document.getElementById("secondNum");
+    const stage     = document.getElementById("noteStage");
+    const feedback  = document.getElementById("feedback");
+    const counter   = document.getElementById("counter");
+
+    let timer = null;
+    let isRunning = false;
+
+    // Trạng thái
+    let currentNote = null;   // nốt đang hiển thị
+    let shownCount  = -1;      // tổng nốt đã hiển thị
+    let correctCount = 0;     // số câu đúng tích lũy
+
+    function updateCounter() {
+      // Hiển thị dạng đúng/tổng, ví dụ 10/12
+      counter.textContent = `Đúng: ${correctCount}/${shownCount-1} nốt`;
+    }
+
+    function pickRandomNote() {
+      return notesData[Math.floor(Math.random() * notesData.length)];
+    }
+
+    function renderNote(note) {
+      stage.innerHTML = "";
+
+      const img = document.createElement("img");
+      img.id = "noteImage";
+      img.src = note.ImageNot;
+      img.alt = "Nốt nhạc cần nhận diện";
+
+      const group = document.createElement("div");
+      group.className = "choices";
+      const groupName = "noteChoice";
+
+      labels.forEach((lab) => {
+        const id = "opt_" + lab;
+        const wrap = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = groupName;
+        radio.value = lab;
+        radio.id = id;
+        wrap.htmlFor = id;
+        wrap.appendChild(radio);
+        wrap.append(" " + lab);
+        group.appendChild(wrap);
+      });
+
+      stage.appendChild(img);
+      stage.appendChild(group);
+    }
+
+    // Đưa ra phản hồi
+    function setFeedback(isCorrect, correctAns, modeText) {
+      if (isCorrect === null) {
+        feedback.textContent = modeText || "Bắt đầu luyện tập!";
+        feedback.className = "none";
+        return;
+      }
+      if (isCorrect) {
+        feedback.textContent = (modeText ? modeText + ": " : "") + "ĐÚNG!";
+        feedback.className = "ok";
+      } else {
+        feedback.textContent = (modeText ? modeText + ": " : "") + `SAI (đáp án đúng: ${correctAns}).`;
+        feedback.className = "no";
+      }
+    }
+
+    function grabCurrentChoice() {
+      const picked = document.querySelector('input[name="noteChoice"]:checked');
+      return picked ? picked.value : null;
+    }
+
+    function resetTimer() {
+      if (timer) clearInterval(timer);
+      let sec = parseInt(secondNum.value, 10);
+      if (!(sec > 0)) sec = 3;
+      timer = setInterval(tickAuto, sec * 1000);
+    }
+
+    // Chế độ tự động: hết giây thì chấm nốt hiện tại theo lựa chọn hiện tại và chuyển nốt mới
+    function tickAuto() {
+      const picked = grabCurrentChoice(); // chọn của người dùng (có thể null)
+      if (picked !== null) {
+        const isCorrect = (picked === currentNote.NameNot);
+        if (isCorrect) correctCount++;
+        setFeedback(isCorrect, currentNote.NameNot, "Lần trước");
+      } else {
+        setFeedback(null, null, "Lần trước: bạn chưa chọn đáp án");
+      }
+
+      // Sang nốt mới
+      currentNote = pickRandomNote();
+      renderNote(currentNote);
+      shownCount++;
+      updateCounter();
+    }
+
+    // Chế độ thủ công: chọn radio là chấm và chuyển ngay
+    function tickManual() {
+      // Chấm "Vừa rồi" cho nốt hiện tại
+      const picked = grabCurrentChoice();
+      const isCorrect = picked === currentNote.NameNot;
+      if (isCorrect) correctCount++;
+      setFeedback(isCorrect, currentNote.NameNot, "Vừa rồi");
+
+      // Sang nốt mới ngay
+      currentNote = pickRandomNote();
+      renderNote(currentNote);
+      shownCount++;
+      updateCounter();
+
+      // Reset nhịp đếm để lần tự động kế tiếp tính lại từ đầu
+      resetTimer();
+    }
+
+    function startSession() {
+      if (isRunning) return;
+
+      // Reset trạng thái
+      currentNote = null;
+      shownCount = -1;
+      correctCount = 0;
+      setFeedback(null, null, "Bắt đầu luyện tập!");
+      updateCounter();
+
+      // Ẩn nút bắt đầu
+      startBtn.style.display = "none";
+      isRunning = true;
+
+      // Hiển thị nốt đầu tiên ngay
+      currentNote = pickRandomNote();
+      renderNote(currentNote);
+      shownCount = 1;
+      updateCounter();
+
+      // Lập lịch tự động
+      resetTimer();
+    }
+
+    function stopSession() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      isRunning = false;
+      startBtn.style.display = "";
+    }
+
+    // Bắt đầu
+    startBtn.addEventListener("click", startSession);
+
+    // Khi người dùng CHỌN radio => chấm & chuyển NGAY
+    stage.addEventListener("change", (e) => {
+      if (!isRunning) return;
+      if (e.target && e.target.name === "noteChoice") {
+        tickManual();
+      }
+    });
+
+    // (Tuỳ chọn) Dừng bằng phím ESC
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") stopSession();
+    });
+  </script>
+</body>
+</html>
